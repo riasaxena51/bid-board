@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bid-board: compare vendor quotes side by side</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#5d6b7c; --line:#e2e6ec; --accent:#2f6fed; --good:#1f8a5b; --warn:#b4540a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 20px 8px; max-width:1000px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:28px; }
+  .sub { color:var(--muted); margin:0; }
+  main { max-width:1000px; margin:0 auto; padding:12px 20px 48px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  h2 { margin:0 0 10px; font-size:18px; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+  label { font-size:14px; color:var(--muted); }
+  input[type=range] { width:220px; }
+  .val { font-weight:600; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:right; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  tr.best td { background:#eef7f2; }
+  .tag { font-size:12px; background:var(--good); color:#fff; border-radius:999px; padding:1px 8px; margin-left:6px; }
+  .flag { color:var(--warn); font-size:14px; margin:6px 0 0; }
+  textarea { width:100%; min-height:118px; font:14px/1.45 ui-monospace,Menlo,Consolas,monospace; border:1px solid var(--line); border-radius:8px; padding:8px; resize:vertical; }
+  .quotes { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+  .qbox { position:relative; }
+  .qbox button.x { position:absolute; top:4px; right:6px; border:0; background:none; font-size:18px; color:var(--muted); cursor:pointer; }
+  button.btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 12px; font:inherit; cursor:pointer; }
+  button.btn:hover { border-color:var(--accent); color:var(--accent); }
+  .insight { background:#eef3ff; border:1px solid #cfdcff; border-radius:8px; padding:10px 12px; font-size:15px; }
+  svg { width:100%; height:auto; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:6px; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; background:var(--c); }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:0 20px 28px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>bid-board</h1>
+  <p class="sub">Paste or upload vendor quotes, pick a time window, and see which vendor really costs the least. Sample quotes are fictional.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Vendor quotes</h2>
+    <div class="quotes" id="quotes"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="add">+ Add a quote</button>
+      <label class="btn" style="margin:0">Upload .txt files <input type="file" id="file" accept=".txt" multiple hidden></label>
+      <button class="btn" id="reset">Reset samples</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Comparison settings</h2>
+    <div class="row">
+      <div><label>Time window: <span class="val" id="mval">12</span> months</label><br><input type="range" id="months" min="3" max="48" value="12"></div>
+      <div><label>Cost weight: <span class="val" id="wcv">50</span></label><br><input type="range" id="wc" min="0" max="100" value="50"></div>
+      <div><label>Speed weight: <span class="val" id="wsv">30</span></label><br><input type="range" id="ws" min="0" max="100" value="30"></div>
+      <div><label>Support weight: <span class="val" id="wpv">20</span></label><br><input type="range" id="wp" min="0" max="100" value="20"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. Ranking</h2>
+    <div style="overflow-x:auto"><table id="tbl"></table></div>
+    <div id="flags"></div>
+    <p class="insight" id="insight" style="margin-top:12px"></p>
+  </section>
+
+  <section class="card">
+    <h2>4. Total cost over time</h2>
+    <div id="chart"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+</main>
+<footer>Weights are adjustable assumptions, not recommendations. The parser reads common quote wording; check flagged fields by hand. Built with Claude. <a href="https://github.com/riasaxena51/bid-board">Code on GitHub</a></footer>
+
+<script id="core">
+const SAMPLES = [
+`Northwind AI Studio - Proposal for Small Business Data Platform
+Setup fee: $18,000 one-time
+Monthly platform fee: $1,200 per month
+Estimated timeline: 10 weeks
+Contract term: 12 months
+Support: business-hours email and a monthly check-in call`,
+`Bluefin Labs - Quote
+We would build the intake and analysis platform for a one-time implementation cost of $12,500.
+Hosting and maintenance runs $2,000/month after launch.
+We expect to deliver in 6 weeks.
+Minimum commitment: 24 months.
+Support: 24/7 priority support included.`,
+`CedarML Consulting - Statement of Work
+Implementation fee: $30,000
+Ongoing retainer: $800 / month
+Delivery timeline: 14 weeks
+Contract length: 12 months
+Support: email support only, 2-day response`,
+`Orbit Automation - Pricing
+Setup: $9,000 one-time
+Subscription: $2,500 per month
+Timeline: 4 weeks
+Term: 12 months
+Support: dedicated account manager and 24/7 chat support`
+];
+
+function money(text) {
+  const m = text.match(/\$\s?([\d,]+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1].replace(/,/g, "")) : null;
+}
+
+function extractRules(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const vendor = lines.length ? lines[0].split(/\s+-\s+/)[0] : "Unnamed vendor";
+  let setup = null, monthly = null, weeks = null, months = null, support = "";
+  for (const line of lines.slice(1)) {
+    const low = line.toLowerCase();
+    if (support === "" && low.startsWith("support")) {
+      support = line.includes(":") ? line.split(":").slice(1).join(":").trim() : line;
+    } else if (/\/\s?month|per month|monthly|retainer|subscription|hosting/.test(low)) {
+      if (monthly === null) monthly = money(line);
+    } else if (/setup|implementation|one-time/.test(low)) {
+      if (setup === null) setup = money(line);
+    }
+    let m = low.match(/(\d+)\s*weeks?/);
+    if (m && weeks === null) weeks = parseInt(m[1], 10);
+    m = low.match(/(\d+)\s*months?/);
+    if (m && /contract|term|commitment|length/.test(low)) months = parseInt(m[1], 10);
+  }
+  return { vendor, setup_fee: setup, monthly_fee: monthly, timeline_weeks: weeks, contract_months: months, support };
+}
+
+function supportScore(text) {
+  const t = (text || "").toLowerCase();
+  if (t.includes("24/7") || t.includes("dedicated")) return 1.0;
+  if (t.includes("business-hours") || t.includes("monthly")) return 0.6;
+  return 0.3;
+}
+
+function totalCost(r, months) { return (r.setup_fee || 0) + (r.monthly_fee || 0) * months; }
+
+function scoreAll(rows, months, w) {
+  const sum = (w.cost + w.speed + w.support) || 1;
+  const wc = w.cost / sum, ws = w.speed / sum, wp = w.support / sum;
+  const out = rows.map(r => ({ ...r, total_cost: totalCost(r, months) }));
+  if (!out.length) return out;
+  const costs = out.map(r => r.total_cost), times = out.map(r => r.timeline_weeks || 0);
+  const loC = Math.min(...costs), hiC = Math.max(...costs), loT = Math.min(...times), hiT = Math.max(...times);
+  for (const r of out) {
+    const cn = 1 - (r.total_cost - loC) / ((hiC - loC) || 1);
+    const sn = 1 - ((r.timeline_weeks || 0) - loT) / ((hiT - loT) || 1);
+    r.score = Math.round(1000 * (wc * cn + ws * sn + wp * supportScore(r.support))) / 10;
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+function flagsFor(rows, months) {
+  const out = [];
+  for (const r of rows) {
+    const missing = ["setup_fee", "monthly_fee", "timeline_weeks", "contract_months"].filter(k => r[k] === null || r[k] === undefined);
+    if (missing.length) out.push(`${r.vendor}: missing ${missing.join(", ")}. Check the quote by hand.`);
+    if (r.contract_months && r.contract_months > months) out.push(`${r.vendor}: ${r.contract_months}-month commitment is longer than the ${months}-month window.`);
+  }
+  return out;
+}
+
+function cheapest(rows, months) {
+  if (!rows.length) return null;
+  return rows.reduce((a, b) => (totalCost(a, months) <= totalCost(b, months) ? a : b));
+}
+</script>
+
+<script>
+const COLORS = ["#2f6fed", "#1f8a5b", "#d9822b", "#9b51e0", "#d64545", "#0f9fb0"];
+let quotes = SAMPLES.slice();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = n => n === null || n === undefined ? "n/a" : Math.round(n).toLocaleString("en-US");
+
+function renderQuotes() {
+  const box = $("quotes");
+  box.innerHTML = "";
+  quotes.forEach((q, i) => {
+    const d = document.createElement("div");
+    d.className = "qbox";
+    d.innerHTML = `<textarea data-i="${i}" spellcheck="false">${esc(q)}</textarea><button class="x" data-x="${i}" title="Remove">×</button>`;
+    box.appendChild(d);
+  });
+  box.querySelectorAll("textarea").forEach(t => t.addEventListener("input", e => { quotes[+e.target.dataset.i] = e.target.value; update(); }));
+  box.querySelectorAll("button.x").forEach(b => b.addEventListener("click", e => { quotes.splice(+e.target.dataset.x, 1); renderQuotes(); update(); }));
+}
+
+function chart(rows, months) {
+  const W = 760, H = 280, L = 56, R = 14, T = 14, B = 34, maxM = 48;
+  const maxY = Math.max(1, ...rows.map(r => totalCost(r, maxM)));
+  const x = m => L + (W - L - R) * m / maxM, y = v => T + (H - T - B) * (1 - v / maxY);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total cost over time by vendor">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = maxY * i / 4;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e6ec"/><text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#5d6b7c">$${Math.round(v / 1000)}K</text>`;
+  }
+  for (let m = 0; m <= maxM; m += 12) s += `<text x="${x(m)}" y="${H - 12}" font-size="11" text-anchor="middle" fill="#5d6b7c">${m} mo</text>`;
+  s += `<line x1="${x(months)}" x2="${x(months)}" y1="${T}" y2="${H - B}" stroke="#1c2430" stroke-dasharray="4 4"/>`;
+  rows.forEach((r, i) => {
+    const c = COLORS[i % COLORS.length];
+    s += `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${x(0)},${y(totalCost(r, 0))} ${x(maxM)},${y(totalCost(r, maxM))}"/>`;
+  });
+  s += "</svg>";
+  $("chart").innerHTML = s;
+  $("legend").innerHTML = rows.map((r, i) => `<span style="--c:${COLORS[i % COLORS.length]}">${esc(r.vendor)}</span>`).join("");
+}
+
+function update() {
+  const months = +$("months").value;
+  const w = { cost: +$("wc").value, speed: +$("ws").value, support: +$("wp").value };
+  $("mval").textContent = months; $("wcv").textContent = w.cost; $("wsv").textContent = w.speed; $("wpv").textContent = w.support;
+  const parsed = quotes.map(extractRules).filter(r => r.setup_fee !== null || r.monthly_fee !== null);
+  const rows = scoreAll(parsed, months, w);
+  const t = $("tbl");
+  if (!rows.length) { t.innerHTML = "<tr><td>Add at least one quote with a price.</td></tr>"; $("flags").innerHTML = ""; $("insight").textContent = ""; $("chart").innerHTML = ""; $("legend").innerHTML = ""; return; }
+  const cheap = cheapest(rows, months);
+  t.innerHTML = `<tr><th>Rank</th><th>Vendor</th><th>Setup</th><th>Monthly</th><th>Weeks</th><th>Term (mo)</th><th>Total cost</th><th>Score</th></tr>` +
+    rows.map((r, i) => `<tr class="${i === 0 ? "best" : ""}"><td>${i + 1}</td><td>${esc(r.vendor)}${r === cheap ? '<span class="tag">lowest cost</span>' : ""}</td><td>$${fmt(r.setup_fee)}</td><td>$${fmt(r.monthly_fee)}</td><td>${fmt(r.timeline_weeks)}</td><td>${fmt(r.contract_months)}</td><td>$${fmt(r.total_cost)}</td><td>${r.score}</td></tr>`).join("");
+  $("flags").innerHTML = flagsFor(rows, months).map(f => `<p class="flag">⚠ ${esc(f)}</p>`).join("");
+  const c12 = cheapest(rows, 12), c36 = cheapest(rows, 36);
+  $("insight").textContent = c12 && c36 && c12.vendor !== c36.vendor
+    ? `Cheapest over 12 months: ${c12.vendor}. Cheapest over 36 months: ${c36.vendor}. The best vendor depends on the time window, so move the slider.`
+    : `The lowest-cost vendor is the same (${c12 ? c12.vendor : "n/a"}) over 12 and 36 months for these quotes.`;
+  chart(rows, months);
+}
+
+$("add").addEventListener("click", () => { quotes.push("Vendor name - Quote\nSetup fee: $0\nMonthly fee: $0 per month\nTimeline: 8 weeks\nContract term: 12 months\nSupport: email"); renderQuotes(); update(); });
+$("reset").addEventListener("click", () => { quotes = SAMPLES.slice(); renderQuotes(); update(); });
+$("file").addEventListener("change", async e => {
+  for (const f of e.target.files) quotes.push(await f.text());
+  e.target.value = ""; renderQuotes(); update();
+});
+["months", "wc", "ws", "wp"].forEach(id => $(id).addEventListener("input", update));
+renderQuotes(); update();
+</script>
+</body>
+</html>

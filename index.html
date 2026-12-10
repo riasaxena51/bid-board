@@ -34,9 +34,9 @@
   .reveal.on { opacity:1; transform:none; }
   h2 { font-weight:300; font-size:13px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); margin:0 0 22px; }
   .rows { display:grid; gap:20px; }
-  .r { display:grid; grid-template-columns:150px 1fr 96px; gap:14px; align-items:center; }
-  .r .n { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .r .n small { color:var(--blue); font-size:11px; letter-spacing:.12em; text-transform:uppercase; margin-left:6px; }
+  .r { display:grid; grid-template-columns:200px 1fr 96px; gap:14px; align-items:center; }
+  .r .n { font-size:16px; line-height:1.3; }
+  .r .n small { display:block; color:var(--blue); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
   .r .a { text-align:right; font-variant-numeric:tabular-nums; }
   .bar { height:2px; background:var(--line); position:relative; }
   .bar i { position:absolute; left:0; top:0; height:2px; background:var(--ink); width:0; transition:width .5s cubic-bezier(.2,.8,.2,1); }
@@ -199,6 +199,8 @@ function flagsFor(rows, months) {
 
 function cheapest(rows, months) {
   if (!rows.length) return null;
+  const ok = rows.filter(r => r.setup_fee !== null && r.monthly_fee !== null);
+  rows = ok.length ? ok : rows;
   return rows.reduce((a, b) => (totalCost(a, months) <= totalCost(b, months) ? a : b));
 }
 </script>
@@ -243,7 +245,7 @@ function update(){
   if(cheap.vendor!==lastWin){const el=$("win");el.classList.add("swap");setTimeout(()=>{el.textContent=cheap.vendor.split(" ")[0];el.classList.remove("swap");},180);lastWin=cheap.vendor;}
   const byCost=rows.slice().sort((a,b)=>a.total_cost-b.total_cost), max=Math.max(...byCost.map(r=>r.total_cost))||1;
   const old={}; document.querySelectorAll(".r").forEach(e=>old[e.dataset.v]=e.querySelector("i").style.width);
-  $("rows").innerHTML=byCost.map(r=>`<div class="r ${r===cheap?"top":""}" data-v="${esc(r.vendor)}"><div class="n">${esc(r.vendor)}${r===cheap?"<small>lowest</small>":""}</div><div class="bar"><i style="width:${old[r.vendor]||0}" data-w="${r.total_cost/max*100}"></i></div><div class="a">$${fmt(r.total_cost)}</div><div class="sc">score ${r.score} &middot; ${fmt(r.timeline_weeks)} wks</div></div>`).join("");
+  $("rows").innerHTML=byCost.map(r=>`<div class="r ${r===cheap?"top":""}" data-v="${esc(r.vendor)}"><div class="n">${esc(r.vendor)}${r===cheap?"<small>lowest</small>":(r.setup_fee===null||r.monthly_fee===null?'<small style="color:#f0c870">incomplete</small>':"")}</div><div class="bar"><i style="width:${old[r.vendor]||0}" data-w="${r.total_cost/max*100}"></i></div><div class="a">$${fmt(r.total_cost)}</div><div class="sc">score ${r.score} &middot; ${fmt(r.timeline_weeks)} wks</div></div>`).join("");
   requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w+"%")));
   $("flags").innerHTML=flagsFor(rows,months).map(f=>`<p>${esc(f)}</p>`).join("");
   chart(rows,months);

@@ -95,7 +95,7 @@
     <div class="quotes" id="quotes"></div>
     <div class="btns">
       <button class="btn" id="add">add a quote</button>
-      <label class="btn">upload .txt<input type="file" id="file" accept=".txt" multiple hidden></label>
+      <label class="btn">upload .txt or .csv<input type="file" id="file" accept=".txt,.csv" multiple hidden></label>
       <button class="btn" id="reset">reset samples</button>
     </div>
   </details>
@@ -137,6 +137,10 @@ Term: 12 months
 Support: dedicated account manager and 24/7 chat support`
 ];
 
+const CHECK_FIELDS = ["setup_fee", "monthly_fee", "timeline_weeks", "contract_months"];
+const NUMBER_FIELDS = ["setup_fee", "monthly_fee", "timeline_weeks", "contract_months"];
+const WHOLE_FIELDS = ["timeline_weeks", "contract_months"];
+
 function money(text) {
   const m = text.match(/\$\s?([\d,]+(?:\.\d+)?)/);
   return m ? parseFloat(m[1].replace(/,/g, "")) : null;
@@ -153,7 +157,7 @@ function extractRules(text) {
     } else if (/\/\s?month|per month|monthly|retainer|subscription|hosting/.test(low)) {
       if (monthly === null) monthly = money(line);
     } else if (/setup|implementation|one-time/.test(low)) {
-      if (setup === null) setup = money(line);
+      if (setup === null) setup = /\bno\s+(setup|implementation|one-time|upfront)\b/.test(low) ? 0 : money(line);
     }
     let m = low.match(/(\d+)\s*weeks?/);
     if (m && weeks === null) weeks = parseInt(m[1], 10);
@@ -170,44 +174,114 @@ function supportScore(text) {
   return 0.3;
 }
 
-function totalCost(r, months) { return (r.setup_fee || 0) + (r.monthly_fee || 0) * months; }
+// A quote with no setup fee or no monthly fee is incomplete: flagged and left out of the ranking.
+function isComplete(r) { return r.setup_fee !== null && r.monthly_fee !== null; }
 
-function scoreAll(rows, months, w) {
-  const sum = (w.cost + w.speed + w.support) || 1;
-  const wc = w.cost / sum, ws = w.speed / sum, wp = w.support / sum;
-  const out = rows.map(r => ({ ...r, total_cost: totalCost(r, months) }));
-  if (!out.length) return out;
-  const costs = out.map(r => r.total_cost), times = out.map(r => r.timeline_weeks || 0);
-  const loC = Math.min(...costs), hiC = Math.max(...costs), loT = Math.min(...times), hiT = Math.max(...times);
-  for (const r of out) {
-    const cn = 1 - (r.total_cost - loC) / ((hiC - loC) || 1);
-    const sn = 1 - ((r.timeline_weeks || 0) - loT) / ((hiT - loT) || 1);
-    r.score = Math.round(1000 * (wc * cn + ws * sn + wp * supportScore(r.support))) / 10;
-  }
-  return out.sort((a, b) => b.score - a.score);
-}
+function totalCost(r, months) { return Math.floor(((r.setup_fee || 0) + (r.monthly_fee || 0) * months) * 100 + 0.5) / 100; }
 
 function flagsFor(rows, months) {
   const out = [];
   for (const r of rows) {
-    const missing = ["setup_fee", "monthly_fee", "timeline_weeks", "contract_months"].filter(k => r[k] === null || r[k] === undefined);
+    const missing = CHECK_FIELDS.filter(k => r[k] === null || r[k] === undefined);
     if (missing.length) out.push(`${r.vendor}: missing ${missing.join(", ")}. Check the quote by hand.`);
     if (r.contract_months && r.contract_months > months) out.push(`${r.vendor}: ${r.contract_months}-month commitment is longer than the ${months}-month window.`);
   }
   return out;
 }
 
-function cheapest(rows, months) {
-  if (!rows.length) return null;
-  const ok = rows.filter(r => r.setup_fee !== null && r.monthly_fee !== null);
-  rows = ok.length ? ok : rows;
-  return rows.reduce((a, b) => (totalCost(a, months) <= totalCost(b, months) ? a : b));
+// Same rules as compare.py: ranked (complete quotes, best score first), incomplete, cheapest, flags.
+function rankAll(rows, months, w) {
+  const sum = (w.cost + w.speed + w.support) || 1;
+  const wc = w.cost / sum, ws = w.speed / sum, wp = w.support / sum;
+  const ranked = rows.filter(isComplete).map(r => ({ ...r, total_cost: totalCost(r, months) }));
+  const incomplete = rows.filter(r => !isComplete(r)).map(r => ({ ...r, total_cost: null, score: null }));
+  if (ranked.length) {
+    const costs = ranked.map(r => r.total_cost);
+    const times = ranked.filter(r => r.timeline_weeks !== null).map(r => r.timeline_weeks);
+    const loC = Math.min(...costs), hiC = Math.max(...costs);
+    const loT = times.length ? Math.min(...times) : 0, hiT = times.length ? Math.max(...times) : 0;
+    for (const r of ranked) {
+      const cn = 1 - (r.total_cost - loC) / ((hiC - loC) || 1);
+      const sn = r.timeline_weeks === null ? 0 : 1 - (r.timeline_weeks - loT) / ((hiT - loT) || 1);
+      r.score = Math.floor(1000 * (wc * cn + ws * sn + wp * supportScore(r.support)) + 0.5) / 10;
+    }
+    ranked.sort((a, b) => b.score - a.score);
+  }
+  let cheapest = null;
+  for (const r of ranked) if (cheapest === null || r.total_cost < cheapest.total_cost) cheapest = r;
+  return { ranked, incomplete, cheapest, flags: flagsFor([...ranked, ...incomplete], months) };
+}
+
+// ---- CSV import (same rules as csv_import.py). Row 1 is the header.
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const recs = []; let rec = [], cell = "", q = false, i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i += 2; continue; } q = false; i++; continue; }
+      cell += c; i++; continue;
+    }
+    if (c === '"' && cell === "") { q = true; i++; continue; }
+    if (c === ",") { rec.push(cell); cell = ""; i++; continue; }
+    if (c === "\n") { rec.push(cell); recs.push(rec); rec = []; cell = ""; i++; continue; }
+    cell += c; i++;
+  }
+  if (cell !== "" || rec.length) { rec.push(cell); recs.push(rec); }
+  return recs;
+}
+
+function parseNumber(raw, field) {
+  const cleaned = (raw || "").trim().replace(/\$/g, "").replace(/,/g, "").trim();
+  if (cleaned === "") return null;
+  if (/^-\d+(\.\d+)?$/.test(cleaned)) throw new Error(`${field} must not be negative (got "${raw.trim()}")`);
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) throw new Error(`${field} must be a number (got "${raw.trim()}")`);
+  if (WHOLE_FIELDS.includes(field)) {
+    if (cleaned.includes(".")) throw new Error(`${field} must be a whole number (got "${raw.trim()}")`);
+    return parseInt(cleaned, 10);
+  }
+  return parseFloat(cleaned);
+}
+
+function rowsFromCsv(text) {
+  text = text.replace(/^\uFEFF/, "");
+  if (!text.trim()) return { rows: [], errors: ["file is empty"] };
+  const recs = parseCsv(text);
+  const header = recs[0].map(h => h.trim().toLowerCase());
+  if (!header.includes("vendor")) return { rows: [], errors: ['missing required column "vendor"'] };
+  const rows = [], errors = [];
+  recs.slice(1).forEach((record, idx) => {
+    const number = idx + 2;
+    if (!record.some(c => c.trim())) return;
+    const cells = {};
+    header.forEach((h, i) => { cells[h] = i < record.length ? record[i] : ""; });
+    const vendor = (cells.vendor || "").trim();
+    if (!vendor) { errors.push(`row ${number}: vendor is required`); return; }
+    const row = { vendor, support: (cells.support || "").trim() };
+    let bad = false;
+    for (const field of NUMBER_FIELDS) {
+      try { row[field] = parseNumber(cells[field] || "", field); }
+      catch (e) { errors.push(`row ${number}: ${e.message}`); bad = true; }
+    }
+    if (!bad) rows.push(row);
+  });
+  return { rows, errors };
+}
+
+function csvRowToQuote(r) {
+  const lines = [`${r.vendor} - Imported from CSV`];
+  if (r.setup_fee !== null) lines.push(`Setup fee: $${r.setup_fee} one-time`);
+  if (r.monthly_fee !== null) lines.push(`Monthly fee: $${r.monthly_fee} per month`);
+  if (r.timeline_weeks !== null) lines.push(`Timeline: ${r.timeline_weeks} weeks`);
+  if (r.contract_months !== null) lines.push(`Contract term: ${r.contract_months} months`);
+  if (r.support) lines.push(`Support: ${r.support}`);
+  return lines.join("\n");
 }
 </script>
 
 <script>
 const COLORS=["#3d9be9","#f0c870","#e9e9ec","#8e7cc3","#6cc4a1","#e07a7a"];
-let quotes=SAMPLES.slice(), lastWin="";
+let quotes=SAMPLES.slice(), lastWin="", importNotes=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>n==null?"n/a":Math.round(n).toLocaleString("en-US");
@@ -238,22 +312,31 @@ function chart(rows,months){
 function update(){
   const months=+$("months").value, w={cost:+$("wc").value,speed:+$("ws").value,support:+$("wp").value};
   $("mo").textContent=months; $("wcv").textContent=w.cost; $("wsv").textContent=w.speed; $("wpv").textContent=w.support;
-  const parsed=quotes.map(extractRules).filter(r=>r.setup_fee!==null||r.monthly_fee!==null);
-  const rows=scoreAll(parsed,months,w);
-  if(!rows.length){$("win").innerHTML="&nbsp;";$("rows").innerHTML='<div class="hint">Add a quote with a price.</div>';$("flags").innerHTML="";$("chart").innerHTML="";$("legend").innerHTML="";return;}
-  const cheap=cheapest(rows,months);
-  if(cheap.vendor!==lastWin){const el=$("win");el.classList.add("swap");setTimeout(()=>{el.textContent=cheap.vendor.split(" ")[0];el.classList.remove("swap");},180);lastWin=cheap.vendor;}
-  const byCost=rows.slice().sort((a,b)=>a.total_cost-b.total_cost), max=Math.max(...byCost.map(r=>r.total_cost))||1;
+  const parsed=quotes.filter(q=>q.trim()).map(extractRules);
+  const res=rankAll(parsed,months,w), rows=res.ranked, inc=res.incomplete;
+  const notes=importNotes.map(n=>"Import: "+n);
+  if(!rows.length&&!inc.length){$("win").innerHTML="&nbsp;";lastWin="";$("rows").innerHTML='<div class="hint">Add a quote with a price.</div>';$("flags").innerHTML=notes.map(f=>`<p>${esc(f)}</p>`).join("");$("chart").innerHTML="";$("legend").innerHTML="";return;}
+  const cheap=res.cheapest, winName=cheap?cheap.vendor.split(" ")[0]:"none yet";
+  if(winName!==lastWin){const el=$("win");el.classList.add("swap");setTimeout(()=>{el.textContent=winName;el.classList.remove("swap");},180);lastWin=winName;}
+  const byCost=rows.slice().sort((a,b)=>a.total_cost-b.total_cost), max=Math.max(1,...byCost.map(r=>r.total_cost));
   const old={}; document.querySelectorAll(".r").forEach(e=>old[e.dataset.v]=e.querySelector("i").style.width);
-  $("rows").innerHTML=byCost.map(r=>`<div class="r ${r===cheap?"top":""}" data-v="${esc(r.vendor)}"><div class="n">${esc(r.vendor)}${r===cheap?"<small>lowest</small>":(r.setup_fee===null||r.monthly_fee===null?'<small style="color:#f0c870">incomplete</small>':"")}</div><div class="bar"><i style="width:${old[r.vendor]||0}" data-w="${r.total_cost/max*100}"></i></div><div class="a">$${fmt(r.total_cost)}</div><div class="sc">score ${r.score} &middot; ${fmt(r.timeline_weeks)} wks</div></div>`).join("");
+  const rowHtml=byCost.map(r=>`<div class="r ${r===cheap?"top":""}" data-v="${esc(r.vendor)}"><div class="n">${esc(r.vendor)}${r===cheap?"<small>lowest</small>":""}</div><div class="bar"><i style="width:${old[r.vendor]||0}" data-w="${r.total_cost/max*100}"></i></div><div class="a">$${fmt(r.total_cost)}</div><div class="sc">score ${r.score} &middot; ${fmt(r.timeline_weeks)} wks</div></div>`).join("");
+  const incHtml=inc.map(r=>`<div class="r" data-v="${esc(r.vendor)}"><div class="n">${esc(r.vendor)}<small style="color:#f0c870">incomplete</small></div><div class="bar"><i style="width:0" data-w="0"></i></div><div class="a">n/a</div><div class="sc">not ranked &middot; missing a price</div></div>`).join("");
+  $("rows").innerHTML=rowHtml+incHtml;
   requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w+"%")));
-  $("flags").innerHTML=flagsFor(rows,months).map(f=>`<p>${esc(f)}</p>`).join("");
-  chart(rows,months);
+  $("flags").innerHTML=[...res.flags,...notes].map(f=>`<p>${esc(f)}</p>`).join("");
+  if(rows.length){chart(rows,months);}else{$("chart").innerHTML="";$("legend").innerHTML="";}
 }
 
 $("add").addEventListener("click",()=>{quotes.push("Vendor name - Quote\nSetup fee: $0\nMonthly fee: $0 per month\nTimeline: 8 weeks\nContract term: 12 months\nSupport: email");renderQuotes();update();});
-$("reset").addEventListener("click",()=>{quotes=SAMPLES.slice();renderQuotes();update();});
-$("file").addEventListener("change",async e=>{for(const f of e.target.files)quotes.push(await f.text());e.target.value="";renderQuotes();update();});
+$("reset").addEventListener("click",()=>{quotes=SAMPLES.slice();importNotes=[];renderQuotes();update();});
+$("file").addEventListener("change",async e=>{
+  for(const f of e.target.files){
+    const text=await f.text();
+    if(/\.csv$/i.test(f.name)){const r=rowsFromCsv(text);r.rows.forEach(x=>quotes.push(csvRowToQuote(x)));r.errors.forEach(m=>importNotes.push(f.name+": "+m));}
+    else quotes.push(text);
+  }
+  e.target.value="";renderQuotes();update();});
 ["months","wc","ws","wp"].forEach(id=>$(id).addEventListener("input",update));
 window.addEventListener("mousemove",e=>{$("cone").style.transform=`translateX(${(e.clientX/innerWidth-.5)*40}px)`;});
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add("on");}),{threshold:.15});

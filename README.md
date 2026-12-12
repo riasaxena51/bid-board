@@ -4,8 +4,9 @@ A small tool that reads vendor quotes (plain text or CSV), extracts price, timel
 
 ## Run it
 ```bash
-python compare.py quotes                         # folder of .txt quotes, 12-month window
-python compare.py quotes 36                      # 36-month window
+python compare.py samples                        # 14 sample vendors, 12-month window
+python compare.py samples 3                      # 3-month window
+python compare.py quotes 36                      # the original 4-vendor walk-through
 python compare.py quotes.csv --months 24         # one CSV file
 python compare.py quotes --weights 10,80,10      # cost, speed, support
 python compare.py quotes --json                  # machine-readable output
@@ -39,7 +40,9 @@ node --test   # web page (Node 20+)
 `tests/fixtures/cases.json` holds the expected results, worked out by hand. Both suites run the same cases, so the Python code and the web page cannot disagree without a test failing. GitHub Actions runs both on every push.
 
 ## Findings from the sample data (fictional vendors)
-- The cheapest vendor over 12 months (Northwind) is not the cheapest over 36 months (CedarML), because ongoing fees dominate over time. The comparison window matters.
+- `samples/` holds 14 fictional vendors: some with no setup fee, one missing a price, one missing a timeline, and four with commitments longer than 12 months. The cheapest vendor over 3 months (Quill & Co, $10,200) is not the cheapest over 12 months (Pinecrest, $28,200), because ongoing fees add up. The comparison window matters.
+- `quotes/` is the smaller 4-vendor set used in the tests: Northwind is cheapest at 12 months, CedarML at 36.
+- All vendors are made up. For real data, export quotes to a CSV with the columns above and load it.
 
 ## Limitations
 - The rule-based parser only knows common phrasing; unusual quotes need LLM mode.

@@ -46,9 +46,9 @@ for (const c of cases.csv) {
   });
 }
 
-test("the sample quotes on the page match the files in quotes/", () => {
+test("the sample quotes on the page match the files in samples/", () => {
   const onPage = vm.runInContext("SAMPLES", ctx).map(s => s.trim());
-  const dir = path.join(root, "quotes");
+  const dir = path.join(root, "samples");
   const files = fs.readdirSync(dir).filter(f => f.endsWith(".txt")).map(f => fs.readFileSync(path.join(dir, f), "utf8").trim());
   assert.deepEqual([...onPage].sort(), [...files].sort());
 });

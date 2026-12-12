@@ -1,0 +1,559 @@
+{
+ "extraction": [
+  {
+   "name": "northwind",
+   "text": "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+   "expected": {
+    "vendor": "Northwind AI Studio",
+    "setup_fee": 18000,
+    "monthly_fee": 1200,
+    "timeline_weeks": 10,
+    "contract_months": 12,
+    "support": "business-hours email and a monthly check-in call"
+   }
+  },
+  {
+   "name": "bluefin (free-form prose)",
+   "text": "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+   "expected": {
+    "vendor": "Bluefin Labs",
+    "setup_fee": 12500,
+    "monthly_fee": 2000,
+    "timeline_weeks": 6,
+    "contract_months": 24,
+    "support": "24/7 priority support included."
+   }
+  },
+  {
+   "name": "cedar (slash and spaces)",
+   "text": "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+   "expected": {
+    "vendor": "CedarML Consulting",
+    "setup_fee": 30000,
+    "monthly_fee": 800,
+    "timeline_weeks": 14,
+    "contract_months": 12,
+    "support": "email support only, 2-day response"
+   }
+  },
+  {
+   "name": "orbit",
+   "text": "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support",
+   "expected": {
+    "vendor": "Orbit Automation",
+    "setup_fee": 9000,
+    "monthly_fee": 2500,
+    "timeline_weeks": 4,
+    "contract_months": 12,
+    "support": "dedicated account manager and 24/7 chat support"
+   }
+  },
+  {
+   "name": "no setup fee means zero",
+   "text": "Free Setup Inc - Quote\nNo setup fee.\nMonthly fee: $500 per month\nTimeline: 3 weeks\nTerm: 12 months\nSupport: email",
+   "expected": {
+    "vendor": "Free Setup Inc",
+    "setup_fee": 0,
+    "monthly_fee": 500,
+    "timeline_weeks": 3,
+    "contract_months": 12,
+    "support": "email"
+   }
+  },
+  {
+   "name": "first monthly value wins, even zero",
+   "text": "X - Q\nMonthly fee: $0 per month\nHosting: $500/month",
+   "expected": {
+    "vendor": "X",
+    "setup_fee": null,
+    "monthly_fee": 0,
+    "timeline_weeks": null,
+    "contract_months": null,
+    "support": ""
+   }
+  },
+  {
+   "name": "empty text",
+   "text": "",
+   "expected": {
+    "vendor": "Unnamed vendor",
+    "setup_fee": null,
+    "monthly_fee": null,
+    "timeline_weeks": null,
+    "contract_months": null,
+    "support": ""
+   }
+  }
+ ],
+ "scoring": [
+  {
+   "name": "samples, 12 months, default weights",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 32400,
+      "score": 74.0
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 36500,
+      "score": 65.5
+     },
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 39000,
+      "score": 54.2
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 39600,
+      "score": 6.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "Northwind AI Studio",
+    "flags": [
+     "Bluefin Labs: 24-month commitment is longer than the 12-month window."
+    ]
+   }
+  },
+  {
+   "name": "samples, 36 months: the cheapest vendor changes",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support"
+   ],
+   "months": 36,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 61200,
+      "score": 71.0
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 84500,
+      "score": 62.0
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 58800,
+      "score": 56.0
+     },
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 99000,
+      "score": 50.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "CedarML Consulting",
+    "flags": []
+   }
+  },
+  {
+   "name": "speed-heavy weights",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 10,
+    "speed": 80,
+    "support": 10
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 39000,
+      "score": 90.8
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 36500,
+      "score": 78.3
+     },
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 32400,
+      "score": 48.0
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 39600,
+      "score": 3.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "Northwind AI Studio",
+    "flags": [
+     "Bluefin Labs: 24-month commitment is longer than the 12-month window."
+    ]
+   }
+  },
+  {
+   "name": "weights are normalised (5/3/2 equals 50/30/20)",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 5,
+    "speed": 3,
+    "support": 2
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 32400,
+      "score": 74.0
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 36500,
+      "score": 65.5
+     },
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 39000,
+      "score": 54.2
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 39600,
+      "score": 6.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "Northwind AI Studio",
+    "flags": [
+     "Bluefin Labs: 24-month commitment is longer than the 12-month window."
+    ]
+   }
+  },
+  {
+   "name": "a quote with no setup fee is NOT ranked",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support",
+    "Cheap Co - Quote\nMonthly: $100 per month\nTimeline: 2 weeks\nTerm: 12 months\nSupport: email"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 32400,
+      "score": 74.0
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 36500,
+      "score": 65.5
+     },
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 39000,
+      "score": 54.2
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 39600,
+      "score": 6.0
+     }
+    ],
+    "incomplete": [
+     "Cheap Co"
+    ],
+    "cheapest": "Northwind AI Studio",
+    "flags": [
+     "Bluefin Labs: 24-month commitment is longer than the 12-month window.",
+     "Cheap Co: missing setup_fee. Check the quote by hand."
+    ]
+   }
+  },
+  {
+   "name": "\"no setup fee\" counts as zero and is ranked",
+   "texts": [
+    "Free Setup Inc - Quote\nNo setup fee.\nMonthly fee: $500 per month\nTimeline: 3 weeks\nTerm: 12 months\nSupport: email"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Free Setup Inc",
+      "total_cost": 6000,
+      "score": 86.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "Free Setup Inc",
+    "flags": []
+   }
+  },
+  {
+   "name": "every quote incomplete: nothing ranked, no cheapest",
+   "texts": [
+    "A Co - Quote\nSupport: email",
+    "B Co - Quote\nMonthly: $10 per month"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [],
+    "incomplete": [
+     "A Co",
+     "B Co"
+    ],
+    "cheapest": null,
+    "flags": [
+     "A Co: missing setup_fee, monthly_fee, timeline_weeks, contract_months. Check the quote by hand.",
+     "B Co: missing setup_fee, timeline_weeks, contract_months. Check the quote by hand."
+    ]
+   }
+  },
+  {
+   "name": "missing timeline gets the lowest speed score",
+   "texts": [
+    "X Co - Quote\nSetup fee: $1,000 one-time\nMonthly fee: $100 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: email",
+    "Y Co - Quote\nSetup fee: $1,000 one-time\nMonthly fee: $100 per month\nTerm: 12 months\nSupport: email"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 50,
+    "speed": 30,
+    "support": 20
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "X Co",
+      "total_cost": 2200,
+      "score": 86.0
+     },
+     {
+      "vendor": "Y Co",
+      "total_cost": 2200,
+      "score": 56.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "X Co",
+    "flags": [
+     "Y Co: missing timeline_weeks. Check the quote by hand."
+    ]
+   }
+  },
+  {
+   "name": "all weights zero: scores are 0 and the order is unchanged",
+   "texts": [
+    "Northwind AI Studio - Proposal for Small Business Data Platform\nSetup fee: $18,000 one-time\nMonthly platform fee: $1,200 per month\nEstimated timeline: 10 weeks\nContract term: 12 months\nSupport: business-hours email and a monthly check-in call",
+    "Bluefin Labs - Quote\nWe would build the intake and analysis platform for a one-time implementation cost of $12,500.\nHosting and maintenance runs $2,000/month after launch.\nWe expect to deliver in 6 weeks.\nMinimum commitment: 24 months.\nSupport: 24/7 priority support included.",
+    "CedarML Consulting - Statement of Work\nImplementation fee: $30,000\nOngoing retainer: $800 / month\nDelivery timeline: 14 weeks\nContract length: 12 months\nSupport: email support only, 2-day response",
+    "Orbit Automation - Pricing\nSetup: $9,000 one-time\nSubscription: $2,500 per month\nTimeline: 4 weeks\nTerm: 12 months\nSupport: dedicated account manager and 24/7 chat support"
+   ],
+   "months": 12,
+   "weights": {
+    "cost": 0,
+    "speed": 0,
+    "support": 0
+   },
+   "expected": {
+    "ranked": [
+     {
+      "vendor": "Northwind AI Studio",
+      "total_cost": 32400,
+      "score": 0.0
+     },
+     {
+      "vendor": "Bluefin Labs",
+      "total_cost": 36500,
+      "score": 0.0
+     },
+     {
+      "vendor": "CedarML Consulting",
+      "total_cost": 39600,
+      "score": 0.0
+     },
+     {
+      "vendor": "Orbit Automation",
+      "total_cost": 39000,
+      "score": 0.0
+     }
+    ],
+    "incomplete": [],
+    "cheapest": "Northwind AI Studio",
+    "flags": [
+     "Bluefin Labs: 24-month commitment is longer than the 12-month window."
+    ]
+   }
+  }
+ ],
+ "csv": [
+  {
+   "name": "valid file with quoted cells",
+   "text": "vendor,setup_fee,monthly_fee,timeline_weeks,contract_months,support\nAlpha Co,\"$10,000\",500,8,12,\"24/7, priority\"\nBeta Co,0,750,,24,email\n",
+   "rows": [
+    {
+     "vendor": "Alpha Co",
+     "setup_fee": 10000,
+     "monthly_fee": 500,
+     "timeline_weeks": 8,
+     "contract_months": 12,
+     "support": "24/7, priority"
+    },
+    {
+     "vendor": "Beta Co",
+     "setup_fee": 0,
+     "monthly_fee": 750,
+     "timeline_weeks": null,
+     "contract_months": 24,
+     "support": "email"
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "bad rows are reported, good rows still load",
+   "text": "vendor,setup_fee,monthly_fee,timeline_weeks,contract_months,support\nGood Co,100,10,4,12,ok\n,100,10,4,12,no vendor\nNeg Co,-5,10,4,12,x\nText Co,abc,10,4,12,x\nFrac Co,100,10,4.5,12,x\n\nLast Co,200,20,2,6,fine\n",
+   "rows": [
+    {
+     "vendor": "Good Co",
+     "setup_fee": 100,
+     "monthly_fee": 10,
+     "timeline_weeks": 4,
+     "contract_months": 12,
+     "support": "ok"
+    },
+    {
+     "vendor": "Last Co",
+     "setup_fee": 200,
+     "monthly_fee": 20,
+     "timeline_weeks": 2,
+     "contract_months": 6,
+     "support": "fine"
+    }
+   ],
+   "errors": [
+    "row 3: vendor is required",
+    "row 4: setup_fee must not be negative (got \"-5\")",
+    "row 5: setup_fee must be a number (got \"abc\")",
+    "row 6: timeline_weeks must be a whole number (got \"4.5\")"
+   ]
+  },
+  {
+   "name": "missing vendor column",
+   "text": "name,price\nA,1\n",
+   "rows": [],
+   "errors": [
+    "missing required column \"vendor\""
+   ]
+  },
+  {
+   "name": "empty file",
+   "text": "",
+   "rows": [],
+   "errors": [
+    "file is empty"
+   ]
+  },
+  {
+   "name": "whitespace only",
+   "text": "  \n",
+   "rows": [],
+   "errors": [
+    "file is empty"
+   ]
+  },
+  {
+   "name": "BOM and Windows line endings",
+   "text": "﻿vendor,monthly_fee\r\nZed Co,\"1,200\"\r\n",
+   "rows": [
+    {
+     "vendor": "Zed Co",
+     "setup_fee": null,
+     "monthly_fee": 1200,
+     "timeline_weeks": null,
+     "contract_months": null,
+     "support": ""
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "short row leaves missing cells blank",
+   "text": "vendor,setup_fee,monthly_fee\nShort Co,100\n",
+   "rows": [
+    {
+     "vendor": "Short Co",
+     "setup_fee": 100,
+     "monthly_fee": null,
+     "timeline_weeks": null,
+     "contract_months": null,
+     "support": ""
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "header case and spaces are ignored",
+   "text": " Vendor , Monthly_Fee \nQ Co,5\n",
+   "rows": [
+    {
+     "vendor": "Q Co",
+     "setup_fee": null,
+     "monthly_fee": 5,
+     "timeline_weeks": null,
+     "contract_months": null,
+     "support": ""
+    }
+   ],
+   "errors": []
+  }
+ ]
+}

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+### Changed
+- The web page and `samples/` now carry 14 fictional vendors (was 4), including incomplete and long-commitment cases. `quotes/` keeps the original 4 for the tests.
+
 ### Fixed
 - `python compare.py quotes` (the README command) crashed with "min() iterable argument is empty". The sample quotes had no `.txt` extension, so none were loaded. They are now `quotes/*.txt`, and an empty folder gives a clear error instead of a traceback.
 - A missing setup or monthly fee was counted as $0, so an incomplete quote could rank #1. Those quotes are now flagged and left out of the ranking. A quote that says "no setup fee" still counts as $0.

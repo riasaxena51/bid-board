@@ -150,3 +150,29 @@ def test_extract_falls_back_to_rules_when_the_model_fails(monkeypatch, capsys):
     row = extract.extract("Q Co - Quote\nSetup fee: $5 one-time\nMonthly fee: $2 per month\n")
     assert row["setup_fee"] == 5 and row["monthly_fee"] == 2
     assert "using rules" in capsys.readouterr().out
+
+
+# ---- the 14-vendor demo set in samples/ ----------------------------------------------
+
+def _demo():
+    return compare.load(os.path.join(os.path.dirname(os.path.dirname(__file__)), "samples"))
+
+
+def test_demo_set_ranks_13_and_holds_back_1():
+    result = compare.rank(_demo(), 12)
+    assert len(result["ranked"]) == 13
+    assert [r["vendor"] for r in result["incomplete"]] == ["Maple Ridge Systems"]
+    assert result["cheapest"]["vendor"] == "Pinecrest Analytics"
+    assert result["cheapest"]["total_cost"] == 28200
+
+
+def test_demo_set_cheapest_changes_with_the_window():
+    assert compare.rank(_demo(), 3)["cheapest"]["vendor"] == "Quill & Co"
+    assert compare.rank(_demo(), 12)["cheapest"]["vendor"] == "Pinecrest Analytics"
+
+
+def test_demo_set_flags_every_long_commitment_and_the_missing_timeline():
+    flags = compare.rank(_demo(), 12)["flags"]
+    for vendor in ("Bluefin Labs", "Lumen Insights", "Copperline Solutions", "Ironwood Group"):
+        assert any(f.startswith(vendor + ": ") and "commitment is longer" in f for f in flags)
+    assert "Tidepool Labs: missing timeline_weeks. Check the quote by hand." in flags

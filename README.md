@@ -34,7 +34,7 @@ A bad row (negative or non-numeric number, missing vendor) is reported by row nu
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest        # Python
-node --test "tests/js/*.test.mjs"   # web page (Node 20+)
+node --test   # web page (Node 20+)
 ```
 `tests/fixtures/cases.json` holds the expected results, worked out by hand. Both suites run the same cases, so the Python code and the web page cannot disagree without a test failing. GitHub Actions runs both on every push.
 
